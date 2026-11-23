@@ -123,7 +123,7 @@ export function App() {
           />
 
           {/* Navigation Tab Bar */}
-          <div className="px-8 py-3.5 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between z-20">
+          <div className="h-[56px] shrink-0 px-8 bg-slate-900/60 border-b border-slate-800/80 flex items-center justify-between z-20">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setActiveTab('devices')}
@@ -171,11 +171,12 @@ export function App() {
           </div>
 
           {/* Main Workspace Body */}
-          <main className="flex-1 overflow-y-auto p-10 max-w-7xl w-full mx-auto">
+          <main className="flex-1 min-h-0 overflow-y-auto p-8 max-w-7xl w-full mx-auto">
             {activeTab === 'devices' && (
               <DeviceList
                 peers={discoveredPeers}
                 localDevice={localDevice}
+                currentPin={currentPin}
                 onConnectRemote={handleConnectRemote}
                 onConnectExtend={handleConnectExtend}
                 onManualConnect={handleManualConnect}

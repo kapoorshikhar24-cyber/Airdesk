@@ -20,11 +20,11 @@ const securityManager = new SecurityManager();
 
 async function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
-    backgroundColor: '#0f172a',
+    width: 1100,
+    height: 700,
+    minWidth: 800,
+    minHeight: 550,
+    backgroundColor: '#080c14',
     title: 'AirDesk - Wireless External Desktop',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),
@@ -32,6 +32,10 @@ async function createWindow() {
       contextIsolation: true,
       sandbox: false,
     },
+  });
+
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    console.log(`[Renderer Console] ${message} (${sourceId}:${line})`);
   });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
