@@ -1,0 +1,46 @@
+{
+  "name": "airdesk",
+  "version": "1.0.0",
+  "description": "AirDesk - Wireless External Desktop & Multi-Monitor Platform",
+  "main": "dist/main/index.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on tcp:5173 && electron .\"",
+    "build:main": "node scripts/build.js",
+    "build:renderer": "vite build",
+    "build:helper": "dotnet build helper/AirDesk.InputHelper/AirDesk.InputHelper.csproj",
+    "build": "node scripts/build.js && vite build",
+    "start": "node scripts/start.js",
+    "test:display": "powershell -ExecutionPolicy Bypass -File drivers/virtual-display-setup.ps1 Status"
+  },
+  "keywords": [
+    "remote-desktop",
+    "webrtc",
+    "extended-display",
+    "virtual-monitor",
+    "airdesk"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "lucide-react": "^1.16.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.5.14",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^34.0.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.1.0",
+    "wait-on": "^8.0.2"
+  }
+}
