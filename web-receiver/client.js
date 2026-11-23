@@ -38,6 +38,25 @@ document.getElementById('connect-btn').addEventListener('click', () => {
   initSignaling(pin, deviceName);
 });
 
+// Auto-detect PIN and connect automatically when scanned via QR code
+window.addEventListener('DOMContentLoaded', () => {
+  const urlParams = new URLSearchParams(window.location.search);
+  const pinParam = urlParams.get('pin');
+  const autoConnect = urlParams.get('auto');
+
+  if (pinParam) {
+    const pinInput = document.getElementById('pin-input');
+    if (pinInput) pinInput.value = pinParam;
+
+    if (autoConnect === '1' || autoConnect === 'true') {
+      const deviceName = document.getElementById('device-name-input')?.value.trim() || 'Mobile Device';
+      welcomeModal.style.display = 'none';
+      setStatus('Connecting via QR Code...', '#38bdf8');
+      initSignaling(pinParam, deviceName);
+    }
+  }
+});
+
 document.getElementById('fullscreen-btn').addEventListener('click', () => {
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(err => console.error(err));

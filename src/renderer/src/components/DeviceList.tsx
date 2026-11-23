@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DeviceCard } from './DeviceCard';
 import { DeviceInfo } from '@shared/protocol';
-import { Search, Plus, Wifi, Globe, X, ArrowRight } from 'lucide-react';
+import { Search, Plus, Wifi, Globe, X, ArrowRight, QrCode } from 'lucide-react';
 
 interface DeviceListProps {
   peers: DeviceInfo[];
@@ -9,6 +9,7 @@ interface DeviceListProps {
   onConnectRemote: (device: DeviceInfo) => void;
   onConnectExtend: (device: DeviceInfo) => void;
   onManualConnect: (ip: string, port: number) => void;
+  onOpenQrCode: () => void;
 }
 
 export const DeviceList: React.FC<DeviceListProps> = ({
@@ -17,6 +18,7 @@ export const DeviceList: React.FC<DeviceListProps> = ({
   onConnectRemote,
   onConnectExtend,
   onManualConnect,
+  onOpenQrCode,
 }) => {
   const [searchFilter, setSearchFilter] = useState('');
   const [manualIp, setManualIp] = useState('');
@@ -56,9 +58,17 @@ export const DeviceList: React.FC<DeviceListProps> = ({
               placeholder="Search by device name or IP..."
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              className="pl-10 pr-4 py-2.5 bg-slate-800/90 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 w-52 sm:w-68 transition shadow-inner"
+              className="pl-10 pr-4 py-2.5 bg-slate-800/90 border border-slate-700/80 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-cyan-500 w-48 sm:w-60 transition shadow-inner"
             />
           </div>
+
+          <button
+            onClick={onOpenQrCode}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-800/80 text-xs font-bold text-cyan-300 transition cursor-pointer shadow-sm glow-cyan"
+          >
+            <QrCode className="w-4 h-4 text-cyan-400" />
+            <span>QR Code</span>
+          </button>
 
           <button
             onClick={() => setShowManualModal(true)}
@@ -95,23 +105,27 @@ export const DeviceList: React.FC<DeviceListProps> = ({
 
         {/* Empty state animation when no peers discovered yet */}
         {peers.length === 0 && (
-          <div className="col-span-1 md:col-span-2 lg:col-span-2 p-12 rounded-3xl border border-dashed border-slate-800 flex flex-col items-center justify-center text-center gap-4 bg-slate-900/40">
+          <div className="col-span-1 md:col-span-2 lg:col-span-2 p-10 rounded-3xl border border-dashed border-slate-800 flex flex-col items-center justify-center text-center gap-5 bg-slate-900/40">
             <div className="w-16 h-16 rounded-3xl bg-cyan-950/70 border border-cyan-800/60 flex items-center justify-center text-cyan-400 shadow-xl glow-cyan">
               <Wifi className="w-8 h-8 radar-sweep" />
             </div>
 
-            <div className="flex flex-col gap-1.5 max-w-md">
+            <div className="flex flex-col gap-2 max-w-md">
               <h4 className="text-base font-bold text-slate-100">
                 Searching for nearby AirDesk devices...
               </h4>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Make sure your other PC is connected to this Wi-Fi, or open{' '}
-                <span className="text-cyan-300 font-mono font-bold">
-                  http://{localDevice?.ip}:42889
-                </span>{' '}
-                on your tablet or phone browser to stream immediately.
+                Connect your devices to the same Wi-Fi, or scan the QR code on your phone/tablet camera to connect instantly.
               </p>
             </div>
+
+            <button
+              onClick={onOpenQrCode}
+              className="flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg glow-cyan transition cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Show Connection QR Code</span>
+            </button>
           </div>
         )}
       </div>

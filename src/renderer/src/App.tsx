@@ -5,6 +5,7 @@ import { PinModal } from './components/PinModal';
 import { IncomingRequestModal } from './components/IncomingRequestModal';
 import { RemoteSessionViewer } from './components/RemoteSessionViewer';
 import { ExtendedDisplaySettings } from './components/ExtendedDisplaySettings';
+import { QrCodeModal } from './components/QrCodeModal';
 import { useAirDesk } from './hooks/useAirDesk';
 import { useWebRTC } from './hooks/useWebRTC';
 import { DeviceInfo, SessionMode } from '@shared/protocol';
@@ -35,6 +36,7 @@ export function App() {
 
   // Tab State
   const [activeTab, setActiveTab] = useState<'devices' | 'displays' | 'settings'>('devices');
+  const [showQrCodeModal, setShowQrCodeModal] = useState<boolean>(false);
 
   // PIN modal state
   const [pinModalTarget, setPinModalTarget] = useState<{
@@ -116,6 +118,7 @@ export function App() {
             localDevice={localDevice}
             currentPin={currentPin}
             onRefreshPin={refreshPin}
+            onOpenQrCode={() => setShowQrCodeModal(true)}
             activeSessionCount={activeSession ? 1 : 0}
           />
 
@@ -176,6 +179,7 @@ export function App() {
                 onConnectRemote={handleConnectRemote}
                 onConnectExtend={handleConnectExtend}
                 onManualConnect={handleManualConnect}
+                onOpenQrCode={() => setShowQrCodeModal(true)}
               />
             )}
 
@@ -277,6 +281,15 @@ export function App() {
             )}
           </main>
         </>
+      )}
+
+      {/* QR Code Modal */}
+      {showQrCodeModal && (
+        <QrCodeModal
+          localDevice={localDevice}
+          currentPin={currentPin}
+          onClose={() => setShowQrCodeModal(false)}
+        />
       )}
 
       {/* Security PIN Modal */}
