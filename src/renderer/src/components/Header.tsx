@@ -1,5 +1,5 @@
-import React from 'react';
-import { Wifi, RefreshCw, Shield, Monitor, Laptop, Smartphone, Tablet } from 'lucide-react';
+import React, { useState } from 'react';
+import { RefreshCw, Shield, Monitor, Laptop, Smartphone, Tablet, Copy, Check, QrCode } from 'lucide-react';
 import { DeviceInfo, OperatingSystem } from '@shared/protocol';
 
 interface HeaderProps {
@@ -15,79 +15,95 @@ export const Header: React.FC<HeaderProps> = ({
   onRefreshPin,
   activeSessionCount,
 }) => {
-  const getDeviceIcon = (os?: OperatingSystem) => {
-    switch (os) {
-      case 'windows':
-      case 'linux':
-        return <Laptop className="w-5 h-5 text-cyan-400" />;
-      case 'macos':
-        return <Monitor className="w-5 h-5 text-indigo-400" />;
-      case 'android':
-        return <Smartphone className="w-5 h-5 text-emerald-400" />;
-      case 'ios':
-        return <Tablet className="w-5 h-5 text-purple-400" />;
-      default:
-        return <Monitor className="w-5 h-5 text-cyan-400" />;
+  const [copied, setCopied] = useState(false);
+
+  const copyPin = () => {
+    if (currentPin) {
+      navigator.clipboard.writeText(currentPin);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
   return (
-    <header className="h-18 px-6 glass-panel border-b border-slate-800 flex items-center justify-between z-20">
-      {/* Brand & Status */}
-      <div className="flex items-center space-x-4">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center glow-cyan shadow-lg">
-            <Monitor className="w-6 h-6 text-white" />
+    <header className="h-20 px-8 glass-panel border-b border-slate-800/80 flex items-center justify-between z-30 select-none bg-slate-900/90">
+      {/* Brand & Local Host Status */}
+      <div className="flex items-center space-x-5">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center glow-cyan shadow-lg">
+          <Monitor className="w-6 h-6 text-white" />
+        </div>
+
+        <div>
+          <div className="flex items-center space-x-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+              <span>AirDesk</span>
+            </h1>
+            <span className="text-[10px] font-semibold tracking-wider px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 uppercase">
+              v1.0.0
+            </span>
           </div>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-xl font-bold tracking-tight text-white">AirDesk</h1>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-medium">
-                v1.0.0
-              </span>
-            </div>
-            <div className="flex items-center space-x-2 text-xs text-slate-400">
+
+          <div className="flex items-center space-x-2.5 text-xs text-slate-400 mt-0.5">
+            <div className="flex items-center space-x-1.5">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
               </span>
-              <span>Online</span>
-              <span>•</span>
-              <span>{localDevice ? `${localDevice.name} (${localDevice.ip})` : 'Initializing...'}</span>
+              <span className="text-emerald-400 font-medium">Ready to Stream</span>
             </div>
+            <span className="text-slate-600">•</span>
+            <span className="text-slate-300 font-medium">
+              {localDevice?.name || 'Local PC'}
+            </span>
+            <span className="text-slate-600">•</span>
+            <span className="font-mono text-cyan-400/90 text-[11px]">
+              {localDevice?.ip || '127.0.0.1'}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Security PIN & Quick Actions */}
+      {/* Security PIN Box & Quick URL */}
       <div className="flex items-center space-x-4">
-        {/* Host PIN Badge */}
-        <div className="flex items-center space-x-3 px-3.5 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/60 shadow-inner">
-          <div className="flex items-center space-x-1.5 text-slate-300 text-xs font-medium">
-            <Shield className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Host Security PIN:</span>
-          </div>
-          <span className="font-mono text-base font-bold tracking-widest text-cyan-300 px-2 py-0.5 bg-slate-900 rounded border border-cyan-900/50">
-            {currentPin || '------'}
-          </span>
-          <button
-            onClick={onRefreshPin}
-            title="Generate new PIN"
-            className="p-1 hover:bg-slate-700 rounded transition text-slate-400 hover:text-white"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        {/* Web Receiver pill (Scan/Open on Mobile) */}
+        {/* Web/Tablet Receiver Pill */}
         {localDevice && (
-          <div className="hidden lg:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-800/40 border border-slate-700/40 text-xs text-slate-400">
-            <span>Web / Tablet URL:</span>
-            <span className="font-mono text-cyan-400 font-semibold selection:bg-cyan-900">
+          <div className="hidden md:flex items-center space-x-2.5 px-3.5 py-2 rounded-xl bg-slate-800/50 border border-slate-700/60 text-xs">
+            <span className="text-slate-400">Tablet / Mobile URL:</span>
+            <span className="font-mono text-cyan-400 font-semibold selection:bg-cyan-950">
               http://{localDevice.ip}:{localDevice.port}
             </span>
           </div>
         )}
+
+        {/* Security PIN Display Pill */}
+        <div className="flex items-center space-x-3 px-4 py-2 rounded-xl bg-slate-800/80 border border-slate-700 shadow-md">
+          <div className="flex items-center space-x-1.5 text-slate-300 text-xs font-semibold">
+            <Shield className="w-4 h-4 text-cyan-400" />
+            <span>Host PIN:</span>
+          </div>
+
+          <div className="flex items-center space-x-1.5">
+            <span className="font-mono text-lg font-bold tracking-widest text-cyan-300 px-2.5 py-0.5 bg-slate-950 rounded-lg border border-cyan-900/60 shadow-inner">
+              {currentPin || '------'}
+            </span>
+
+            <button
+              onClick={copyPin}
+              title="Copy PIN"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/70 transition cursor-pointer"
+            >
+              {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+            </button>
+
+            <button
+              onClick={onRefreshPin}
+              title="Generate new PIN"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/70 transition cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </div>
     </header>
   );

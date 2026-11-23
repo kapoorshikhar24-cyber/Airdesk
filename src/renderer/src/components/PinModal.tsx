@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, X, ArrowRight, Lock } from 'lucide-react';
+import { X, ArrowRight, Lock } from 'lucide-react';
 import { DeviceInfo, SessionMode } from '@shared/protocol';
 
 interface PinModalProps {
@@ -25,33 +25,46 @@ export const PinModal: React.FC<PinModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-sm p-6 rounded-2xl glass-panel bg-slate-900 border border-slate-700 shadow-2xl relative">
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 9999,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(2, 6, 23, 0.85)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+      }}
+      className="p-4"
+    >
+      <div className="w-full max-w-sm p-7 rounded-2xl glass-panel bg-slate-900 border border-slate-700/80 shadow-2xl relative">
         <button
           onClick={onCancel}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div className="w-12 h-12 rounded-xl bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center text-cyan-400 mx-auto mb-4 shadow-lg glow-cyan">
+        <div className="w-13 h-13 rounded-2xl bg-cyan-950/80 border border-cyan-800/70 flex items-center justify-center text-cyan-400 mx-auto mb-4 shadow-lg glow-cyan">
           <Lock className="w-6 h-6" />
         </div>
 
         <div className="text-center mb-6">
-          <h3 className="text-lg font-bold text-white">Enter Security PIN</h3>
+          <h3 className="text-lg font-bold text-white">Security PIN Verification</h3>
           <p className="text-xs text-slate-400 mt-1">
-            Connecting to <span className="font-semibold text-slate-200">{targetDevice.name}</span> for{' '}
-            <span className="text-cyan-400 font-medium">
-              {mode === 'remote_desktop' ? 'Remote Desktop Control' : 'Wireless Extended Display'}
-            </span>
+            Connecting to <span className="font-semibold text-slate-200">{targetDevice.name}</span>
           </p>
-          <p className="text-[11px] text-slate-500 mt-1">
-            Enter the 6-digit PIN displayed in the host's AirDesk top header.
+          <div className="inline-block mt-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-xs font-semibold text-cyan-400">
+            {mode === 'remote_desktop' ? 'Remote Desktop Control' : 'Wireless Extended Display'}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2.5">
+            Enter the 6-digit PIN displayed on the host's AirDesk header.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <input
               type="text"
@@ -59,27 +72,25 @@ export const PinModal: React.FC<PinModalProps> = ({
               placeholder="••••••"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-              className="w-full text-center font-mono text-2xl tracking-[0.5em] py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-cyan-300 focus:outline-none focus:border-cyan-500 shadow-inner"
+              className="w-full text-center font-mono text-3xl tracking-[0.4em] py-3.5 bg-slate-800/90 border border-slate-700 rounded-xl text-cyan-300 focus:outline-none focus:border-cyan-500 shadow-inner"
               autoFocus
               required
             />
           </div>
 
-          <div className="flex space-x-2.5">
+          <div className="flex space-x-3">
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 py-2.5 rounded-xl border border-slate-700 text-xs font-semibold text-slate-400 hover:text-white transition"
+              className="btn-secondary flex-1 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={pin.length !== 6}
-              className={`flex-1 flex items-center justify-center space-x-1.5 py-2.5 rounded-xl text-xs font-semibold shadow transition ${
-                pin.length === 6
-                  ? 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white glow-cyan'
-                  : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+              className={`flex-1 ${
+                pin.length === 6 ? 'btn-primary' : 'btn-secondary opacity-40 cursor-not-allowed'
               }`}
             >
               <span>Connect</span>
