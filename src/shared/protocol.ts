@@ -137,13 +137,20 @@ export type InputEventType =
   | 'touch_start'
   | 'touch_move'
   | 'touch_end'
-  | 'clipboard_sync';
+  | 'clipboard_sync'
+  | 'teleport_window'
+  | 'teleport_window_left'
+  | 'teleport_window_right';
 
 export interface MouseMoveInput {
   type: 'mouse_move';
   x: number;       // Normalized coordinate (0.0 to 1.0) or absolute pixel
   y: number;       // Normalized coordinate (0.0 to 1.0) or absolute pixel
   normalized: boolean;
+  originX?: number;
+  originY?: number;
+  displayWidth?: number;
+  displayHeight?: number;
 }
 
 export interface MouseButtonInput {
@@ -152,6 +159,10 @@ export interface MouseButtonInput {
   x: number;
   y: number;
   normalized: boolean;
+  originX?: number;
+  originY?: number;
+  displayWidth?: number;
+  displayHeight?: number;
 }
 
 export interface MouseWheelInput {
@@ -179,11 +190,20 @@ export interface TouchInput {
     y: number;
   }>;
   normalized: boolean;
+  originX?: number;
+  originY?: number;
+  displayWidth?: number;
+  displayHeight?: number;
 }
 
 export interface ClipboardInput {
   type: 'clipboard_sync';
   text: string;
+}
+
+export interface TeleportWindowInput {
+  type: 'teleport_window' | 'teleport_window_left' | 'teleport_window_right';
+  direction?: 'left' | 'right';
 }
 
 export type AirDeskInputEvent =
@@ -192,7 +212,8 @@ export type AirDeskInputEvent =
   | MouseWheelInput
   | KeyInput
   | TouchInput
-  | ClipboardInput;
+  | ClipboardInput
+  | TeleportWindowInput;
 
 /**
  * Display Information for Monitors & Virtual Displays

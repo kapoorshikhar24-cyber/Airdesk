@@ -38,16 +38,16 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="h-[74px] shrink-0 px-8 airdesk-header flex items-center justify-between z-30 select-none">
+    <header className="h-[72px] shrink-0 px-6 sm:px-8 airdesk-header flex items-center justify-between z-30 select-none">
       {/* Brand & Local Host Status */}
-      <div className="flex items-center gap-4 shrink-0">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center glow-cyan shadow-lg shrink-0">
-          <Monitor className="w-6 h-6 text-white" />
+      <div className="flex items-center gap-3.5 shrink-0">
+        <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center glow-cyan shadow-lg shrink-0">
+          <Monitor className="w-5 h-5 text-white" />
         </div>
 
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-white">AirDesk</h1>
+            <h1 className="text-lg font-bold tracking-tight text-white">AirDesk</h1>
             <span className="text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 uppercase">
               v1.0.0
             </span>
@@ -62,13 +62,26 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-emerald-400 font-semibold">Online</span>
             </div>
             <span className="text-slate-600">•</span>
-            <span className="text-slate-300 font-medium">
+            <span className="text-slate-300 font-medium truncate max-w-[140px]">
               {localDevice?.name || 'Local PC'}
             </span>
             <span className="text-slate-600">•</span>
-            <span className="font-mono text-cyan-400 text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/60">
-              {localDevice?.ip || '127.0.0.1'}
-            </span>
+            <button
+              onClick={copyWebUrl}
+              title="Click to copy Web Receiver URL"
+              className="flex items-center gap-1 font-mono text-cyan-400 text-[11px] px-1.5 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/60 transition cursor-pointer"
+            >
+              <span>{localDevice?.ip || '127.0.0.1'}:{localDevice?.port || 42889}</span>
+              {copiedUrl ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
+            </button>
+            {activeSessionCount > 0 && (
+              <>
+                <span className="text-slate-600">•</span>
+                <span className="text-[11px] font-semibold text-emerald-400">
+                  {activeSessionCount} active stream
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -79,41 +92,21 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           onClick={onOpenQrCode}
           title="Open QR Code to connect mobile tablet or phone"
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-300 text-xs font-bold transition shadow-sm cursor-pointer glow-cyan"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/60 text-cyan-200 text-xs font-bold transition shadow-sm cursor-pointer glow-cyan shrink-0"
         >
           <QrCode className="w-4 h-4 text-cyan-400" />
           <span>Scan QR Code</span>
         </button>
 
-        {/* Tablet / Mobile Quick URL (visible on wider screens) */}
-        {localDevice && (
-          <div
-            onClick={copyWebUrl}
-            title="Click to copy tablet web URL"
-            className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/70 text-xs cursor-pointer transition"
-          >
-            <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <span className="text-slate-400 font-medium">Tablet:</span>
-            <span className="font-mono text-cyan-300 font-bold tracking-tight">
-              http://{localDevice.ip}:{localDevice.port}
-            </span>
-            {copiedUrl ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400 ml-0.5" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-slate-500 ml-0.5 hover:text-white" />
-            )}
-          </div>
-        )}
-
         {/* Security PIN Display Pill */}
-        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 shadow-md">
+        <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 shadow-md shrink-0">
           <div className="flex items-center gap-1.5 text-slate-300 text-xs font-bold">
             <Shield className="w-3.5 h-3.5 text-cyan-400" />
             <span>Host PIN:</span>
           </div>
 
           <div className="flex items-center gap-1">
-            <span className="font-mono text-lg font-bold tracking-widest text-cyan-300 px-2.5 py-0.5 bg-slate-950 rounded-lg border border-cyan-900/80 shadow-inner">
+            <span className="font-mono text-base sm:text-lg font-bold tracking-widest text-cyan-300 px-2.5 py-0.5 bg-slate-950 rounded-lg border border-cyan-900/80 shadow-inner">
               {currentPin || '------'}
             </span>
 

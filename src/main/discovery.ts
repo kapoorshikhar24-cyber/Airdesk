@@ -109,6 +109,21 @@ export class DeviceDiscoveryService extends EventEmitter {
     return Array.from(this.knownPeers.values());
   }
 
+  public getNetworkInterfaces(): Array<{ name: string; address: string }> {
+    const results: Array<{ name: string; address: string }> = [];
+    const ifaces = os.networkInterfaces();
+    for (const ifaceName of Object.keys(ifaces)) {
+      const iface = ifaces[ifaceName];
+      if (!iface) continue;
+      for (const info of iface) {
+        if (info.family === 'IPv4' && !info.internal) {
+          results.push({ name: ifaceName, address: info.address });
+        }
+      }
+    }
+    return results;
+  }
+
   private sendAnnouncement(): void {
     if (!this.socket || !this.isRunning) return;
 
@@ -191,17 +206,14 @@ export class DeviceDiscoveryService extends EventEmitter {
   }
 
   private getLocalIPv4(): string {
-    const ifaces = os.networkInterfaces();
-    for (const ifaceName of Object.keys(ifaces)) {
-      const iface = ifaces[ifaceName];
-      if (!iface) continue;
-      for (const info of iface) {
-        if (info.family === 'IPv4' && !info.internal) {
-          return info.address;
-        }
-      }
-    }
-    return '127.0.0.1';
+    const candidates = this.getNetworkInterfaces();
+    // Prefer standard LAN addresses (192.168.x.x / 10.x.x.x) over virtual/link-local adapters
+    const preferred =
+      candidates.find((c) => c.address.startsWith('192.168.')) ||
+      candidates.find((c) => c.address.startsWith('10.')) ||
+      candidates.find((c) => !c.address.startsWith('169.254.')) ||
+      candidates[0];
+    return preferred ? preferred.address : '127.0.0.1';
   }
 
   private getBroadcastAddresses(): string[] {

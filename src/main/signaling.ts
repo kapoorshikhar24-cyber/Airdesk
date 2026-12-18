@@ -1,6 +1,7 @@
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { EventEmitter } from 'events';
 import { AIRDESK_PORTS, PIN_EXPIRY_MS } from '../shared/constants';
@@ -30,6 +31,8 @@ export class SignalingService extends EventEmitter {
   private pinExpiresAt: number = 0;
   private activeSessions: Map<string, ActiveSession> = new Map();
   private pendingPairings: Map<string, { msg: PairRequestMessage; ws: WebSocket }> = new Map();
+  private failedPinAttempts: Map<string, { count: number; resetAt: number }> = new Map();
+  private pinRotationTimer: NodeJS.Timeout | null = null;
 
   constructor(localDeviceId: string) {
     super();
@@ -38,7 +41,7 @@ export class SignalingService extends EventEmitter {
   }
 
   public generateNewPin(): string {
-    const pin = Math.floor(100000 + Math.random() * 900000).toString();
+    const pin = crypto.randomInt(100000, 1000000).toString();
     this.currentPin = pin;
     this.pinExpiresAt = Date.now() + PIN_EXPIRY_MS;
     this.emit('pin-updated', this.currentPin);
@@ -67,7 +70,7 @@ export class SignalingService extends EventEmitter {
         console.log(`[AirDesk Signaling] Client connected from ${remoteIp}`);
 
         ws.on('message', (data: Buffer | string) => {
-          this.handleIncomingMessage(ws, data);
+          this.handleIncomingMessage(ws, data, remoteIp);
         });
 
         ws.on('close', () => {
@@ -79,16 +82,36 @@ export class SignalingService extends EventEmitter {
         console.log(
           `[AirDesk Signaling] Server listening at http://0.0.0.0:${AIRDESK_PORTS.SIGNALING_WS}`
         );
+        this.schedulePinRotation();
         resolve(AIRDESK_PORTS.SIGNALING_WS);
       });
 
-      this.httpServer.on('error', (err) => {
-        reject(err);
+      this.httpServer.on('error', (err: any) => {
+        if (err && err.code === 'EADDRINUSE') {
+          console.warn(
+            `[AirDesk Signaling] Port ${AIRDESK_PORTS.SIGNALING_WS} already in use. Reusing active port binding.`
+          );
+          resolve(AIRDESK_PORTS.SIGNALING_WS);
+        } else {
+          reject(err);
+        }
       });
     });
   }
 
   public stop(): void {
+    if (this.pinRotationTimer) {
+      clearInterval(this.pinRotationTimer);
+      this.pinRotationTimer = null;
+    }
+    for (const session of this.activeSessions.values()) {
+      if (session.clientWs.readyState === WebSocket.OPEN) {
+        session.clientWs.close();
+      }
+    }
+    this.activeSessions.clear();
+    this.pendingPairings.clear();
+
     if (this.wss) {
       this.wss.close();
       this.wss = null;
@@ -126,10 +149,12 @@ export class SignalingService extends EventEmitter {
       toDeviceId: msg.fromDeviceId,
       approved: true,
       timestamp: Date.now(),
-      authToken: 'token_' + Date.now(),
+      authToken: crypto.randomBytes(24).toString('hex'),
     };
 
-    ws.send(JSON.stringify(response));
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(response));
+    }
     this.emit('session-started', session);
     return true;
   }
@@ -151,7 +176,31 @@ export class SignalingService extends EventEmitter {
       timestamp: Date.now(),
     };
 
-    ws.send(JSON.stringify(response));
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(response));
+    }
+    return true;
+  }
+
+  public stopSession(sessionId: string, reason: string = 'Session ended by host'): boolean {
+    const session = this.activeSessions.get(sessionId);
+    if (!session) return false;
+
+    if (session.clientWs.readyState === WebSocket.OPEN) {
+      session.clientWs.send(
+        JSON.stringify({
+          type: 'session_stop',
+          sessionId,
+          fromDeviceId: this.localDeviceId,
+          toDeviceId: session.peerId,
+          reason,
+          timestamp: Date.now(),
+        })
+      );
+    }
+
+    this.activeSessions.delete(sessionId);
+    this.emit('session-ended', session);
     return true;
   }
 
@@ -164,18 +213,40 @@ export class SignalingService extends EventEmitter {
     return true;
   }
 
-  private handleIncomingMessage(ws: WebSocket, raw: Buffer | string): void {
+  private schedulePinRotation(): void {
+    if (this.pinRotationTimer) {
+      clearInterval(this.pinRotationTimer);
+    }
+    this.pinRotationTimer = setInterval(() => {
+      if (Date.now() >= this.pinExpiresAt) {
+        this.generateNewPin();
+      }
+    }, 5000);
+  }
+
+  private handleIncomingMessage(ws: WebSocket, raw: Buffer | string, remoteIp: string): void {
     try {
       const msg: any = JSON.parse(raw.toString('utf-8'));
 
       if (msg.type === 'pair_request') {
         const pairReq = msg as PairRequestMessage;
-        this.handlePairRequest(ws, pairReq);
+        this.handlePairRequest(ws, pairReq, remoteIp);
         return;
       }
 
-      // Handle SDP Offer / Answer / ICE Candidates
+      // Only relay signaling messages from authenticated active session sockets
       if (['offer', 'answer', 'ice_candidate', 'display_config', 'session_stop'].includes(msg.type)) {
+        const session = typeof msg.sessionId === 'string' ? this.activeSessions.get(msg.sessionId) : undefined;
+        if (!session || session.clientWs !== ws) {
+          console.warn(`[AirDesk Signaling] Unauthorized ${msg.type} for session ${msg.sessionId} from ${remoteIp}`);
+          return;
+        }
+
+        if (msg.type === 'session_stop') {
+          this.activeSessions.delete(session.sessionId);
+          this.emit('session-ended', session);
+        }
+
         this.emit('signaling-message', msg);
       }
     } catch (err) {
@@ -183,37 +254,57 @@ export class SignalingService extends EventEmitter {
     }
   }
 
-  private handlePairRequest(ws: WebSocket, msg: PairRequestMessage): void {
-    const sessionId = msg.sessionId || 'sess_' + Date.now();
+  private handlePairRequest(ws: WebSocket, msg: PairRequestMessage, remoteIp: string): void {
+    const sessionId = msg.sessionId || 'sess_' + crypto.randomBytes(6).toString('hex');
     const providedPin = msg.pinCode?.trim();
+    const now = Date.now();
 
-    // Verify PIN
-    const isValidPin = providedPin === this.currentPin;
-
-    if (!isValidPin) {
-      console.log(`[AirDesk Signaling] Invalid PIN attempt: "${providedPin}"`);
-      const response: PairResponseMessage = {
-        type: 'pair_response',
-        sessionId,
-        fromDeviceId: this.localDeviceId,
-        toDeviceId: msg.fromDeviceId,
-        approved: false,
-        reason: 'Invalid or expired 6-digit PIN',
-        timestamp: Date.now(),
-      };
-      ws.send(JSON.stringify(response));
+    // Rate-limit brute force PIN attempts per remote IP
+    const attempt = this.failedPinAttempts.get(remoteIp);
+    if (attempt && now < attempt.resetAt && attempt.count >= 5) {
+      this.sendPairRejection(ws, sessionId, msg.fromDeviceId, 'Too many failed PIN attempts. Please wait and try again.');
       return;
     }
 
-    // Auto-approve or ask user on UI
-    this.pendingPairings.set(sessionId, { msg, ws });
-    this.emit('incoming-pair-request', { sessionId, msg });
+    // Verify PIN and expiry
+    const isPinExpired = now > this.pinExpiresAt;
+    const isValidPin = !isPinExpired && providedPin === this.currentPin;
 
-    // Auto-approve if correct PIN was entered
+    if (!isValidPin) {
+      console.log(`[AirDesk Signaling] Invalid or expired PIN attempt from ${remoteIp}`);
+      const nextCount = attempt && now < attempt.resetAt ? attempt.count + 1 : 1;
+      this.failedPinAttempts.set(remoteIp, { count: nextCount, resetAt: now + 60_000 });
+      this.sendPairRejection(ws, sessionId, msg.fromDeviceId, 'Invalid or expired 6-digit PIN');
+      return;
+    }
+
+    this.failedPinAttempts.delete(remoteIp);
+
+    // Auto-approve when valid 6-digit PIN is provided (avoid ghost approval modal)
+    this.pendingPairings.set(sessionId, { msg, ws });
     this.approvePairing(sessionId);
   }
 
+  private sendPairRejection(ws: WebSocket, sessionId: string, toDeviceId: string, reason: string): void {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    const response: PairResponseMessage = {
+      type: 'pair_response',
+      sessionId,
+      fromDeviceId: this.localDeviceId,
+      toDeviceId,
+      approved: false,
+      reason,
+      timestamp: Date.now(),
+    };
+    ws.send(JSON.stringify(response));
+  }
+
   private handleClientDisconnect(ws: WebSocket): void {
+    for (const [sessionId, pending] of this.pendingPairings.entries()) {
+      if (pending.ws === ws) {
+        this.pendingPairings.delete(sessionId);
+      }
+    }
     for (const [sessionId, session] of this.activeSessions.entries()) {
       if (session.clientWs === ws) {
         console.log(`[AirDesk Signaling] Session disconnected: ${sessionId}`);
@@ -235,9 +326,12 @@ export class SignalingService extends EventEmitter {
 
     if (filePath && fs.existsSync(filePath)) {
       const contentType = filePath.endsWith('.js')
-        ? 'application/javascript'
-        : 'text/html';
-      res.writeHead(200, { 'Content-Type': contentType });
+        ? 'application/javascript; charset=utf-8'
+        : 'text/html; charset=utf-8';
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': 'no-store',
+      });
       fs.createReadStream(filePath).pipe(res);
     } else {
       res.writeHead(404);

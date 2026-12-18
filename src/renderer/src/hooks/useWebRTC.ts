@@ -11,6 +11,7 @@ export function useWebRTC(localDevice: DeviceInfo | null) {
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const signalingWsRef = useRef<WebSocket | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
   // Clean up WebRTC session
   const closeSession = useCallback(() => {
@@ -30,9 +31,16 @@ export function useWebRTC(localDevice: DeviceInfo | null) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
     }
+    pendingIceCandidatesRef.current = [];
     setRemoteStream(null);
     setIsConnected(false);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      closeSession();
+    };
+  }, [closeSession]);
 
   // Connect to Remote Host as a Client/Receiver
   const connectToHost = useCallback(
@@ -78,6 +86,11 @@ export function useWebRTC(localDevice: DeviceInfo | null) {
               initReceiverPeerConnection(ws, sessionId, targetDevice.id);
             }
             await pcRef.current!.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+            for (const candidate of pendingIceCandidatesRef.current) {
+              await pcRef.current!.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+            pendingIceCandidatesRef.current = [];
+
             const answer = await pcRef.current!.createAnswer();
             await pcRef.current!.setLocalDescription(answer);
 
@@ -93,8 +106,14 @@ export function useWebRTC(localDevice: DeviceInfo | null) {
             );
           } else if (msg.type === 'ice_candidate') {
             if (pcRef.current && msg.candidate) {
-              await pcRef.current.addIceCandidate(new RTCIceCandidate(msg.candidate));
+              if (pcRef.current.remoteDescription) {
+                await pcRef.current.addIceCandidate(new RTCIceCandidate(msg.candidate));
+              } else {
+                pendingIceCandidatesRef.current.push(msg.candidate);
+              }
             }
+          } else if (msg.type === 'session_stop') {
+            closeSession();
           }
         } catch (err) {
           console.error('[AirDesk WebRTC] Signaling error:', err);
@@ -119,12 +138,17 @@ export function useWebRTC(localDevice: DeviceInfo | null) {
     });
     dataChannelRef.current = dc;
 
+    pc.ondatachannel = (event) => {
+      if (!dataChannelRef.current || dataChannelRef.current.readyState !== 'open') {
+        dataChannelRef.current = event.channel;
+      }
+    };
+
     pc.ontrack = (event) => {
       console.log('[AirDesk WebRTC] Received remote stream track:', event.track.kind);
-      if (event.streams && event.streams[0]) {
-        setRemoteStream(event.streams[0]);
-        setIsConnected(true);
-      }
+      const stream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([event.track]);
+      setRemoteStream(stream);
+      setIsConnected(true);
     };
 
     pc.onicecandidate = (event) => {

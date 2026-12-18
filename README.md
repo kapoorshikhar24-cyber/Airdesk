@@ -133,4 +133,5 @@ npm run dev
 - **One-time 6-digit PIN**: Host displays a dynamic security PIN required for device pairing.
 - **Explicit Host Consent**: Host receives prompt with requesting device details before stream starts.
 - **Encrypted Media**: Video and audio channels use standard DTLS-SRTP.
-- **Zero Cloud Dependency**: Connects directly over local Wi-Fi, hotspot, or LAN without requiring external cloud accounts or third-party servers.
+- **Zero Cloud Dependency**: Connects directly over local Wi-Fi, hAN without requiring external cloud accounts or third-party servers.otspot, or L#   A i r l i n k h u b  
+ 

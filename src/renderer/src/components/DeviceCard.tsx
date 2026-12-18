@@ -44,7 +44,7 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
 
   return (
     <div
-      className={`airdesk-card p-6 flex flex-col justify-between relative overflow-hidden min-w-[320px] ${
+      className={`airdesk-card airdesk-card-interactive p-6 flex flex-col justify-between relative overflow-hidden w-full ${
         isLocal ? 'airdesk-card-local' : ''
       }`}
     >
@@ -122,20 +122,20 @@ export const DeviceCard: React.FC<DeviceCardProps> = ({
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-              <span className="font-medium">Active Host • Ready for incoming connections</span>
+              <span className="font-medium">Active Host • Ready for connections</span>
             </div>
 
             {onOpenQrCode && (
               <button
                 onClick={onOpenQrCode}
                 title="Open QR Code to connect mobile devices"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 text-xs font-bold transition cursor-pointer shrink-0 glow-cyan"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 text-xs font-bold transition cursor-pointer self-start sm:self-auto shrink-0 glow-cyan"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>QR Code</span>
+                <span>Show QR Code</span>
               </button>
             )}
           </div>

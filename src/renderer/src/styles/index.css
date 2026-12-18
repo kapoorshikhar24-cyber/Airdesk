@@ -1,15 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --bg-app: #080c14;
-  --bg-card: rgba(18, 24, 38, 0.7);
-  --bg-card-hover: rgba(26, 35, 54, 0.85);
-  --bg-header: rgba(13, 18, 30, 0.9);
-  --border-light: rgba(255, 255, 255, 0.08);
-  --border-active: rgba(56, 189, 248, 0.4);
+  --bg-app: #090d16;
+  --bg-rail: #0b101b;
+  --bg-card: rgba(15, 22, 35, 0.85);
+  --bg-card-hover: rgba(22, 31, 49, 0.92);
+  --bg-header: rgba(11, 16, 27, 0.94);
+  --border-light: rgba(255, 255, 255, 0.07);
+  --border-active: rgba(56, 189, 248, 0.45);
   --cyan-accent: #38bdf8;
   --purple-accent: #c084fc;
   --emerald-accent: #34d399;
+}
+
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
 }
 
 * {
@@ -80,10 +89,14 @@ body {
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-light);
   border-radius: 20px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.airdesk-card-interactive {
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.airdesk-card:hover {
+.airdesk-card-interactive:hover {
   background: var(--bg-card-hover);
   border-color: var(--border-active);
   transform: translateY(-2px);

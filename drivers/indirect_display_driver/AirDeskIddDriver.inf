@@ -1,0 +1,68 @@
+;
+; AirDeskIddDriver.inf
+; Windows Indirect Display Driver (IddCx) Specification for AirDesk
+; Creates virtual extended monitors recognized natively by Windows DWM (Display 2)
+;
+
+[Version]
+Signature="$Windows NT$"
+Class=Display
+ClassGuid={4d36e968-e325-11ce-bfc1-08002be10318}
+Provider=%AirDeskCorp%
+CatalogFile=AirDeskIddDriver.cat
+DriverVer=11/23/2026,1.0.0.1
+PnpLockDown=1
+
+[Manufacturer]
+%AirDeskCorp%=AirDeskDevice,NTamd64.10.0...16299
+
+[AirDeskDevice.NTamd64.10.0...16299]
+%AirDeskDevice.DeviceDesc%=AirDeskIddDriver_Install, Root\AirDeskVirtualDisplay
+%AirDeskDevice.DeviceDesc%=AirDeskIddDriver_Install, AirDesk\VirtualDisplayAdapter
+
+[AirDeskIddDriver_Install.NT]
+CopyFiles=UMDriverCopy
+FeatureScore=FB
+
+[AirDeskIddDriver_Install.NT.hw]
+AddReg=AirDeskIddDriver_Hardware_AddReg
+
+[AirDeskIddDriver_Hardware_AddReg]
+HKR,,"UpperFilters",0x00010000,"mshidkmdf"
+
+[AirDeskIddDriver_Install.NT.Services]
+AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+
+[WUDFRD_ServiceInstall]
+DisplayName=%WudfRdDisplayName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\WUDFRd.sys
+
+[AirDeskIddDriver_Install.NT.Wdf]
+UmdfService=AirDeskIddDriver,AirDeskIddDriver_Install_Umdf
+UmdfServiceOrder=AirDeskIddDriver
+
+[AirDeskIddDriver_Install_Umdf]
+UmdfLibraryVersion=2.25
+ServiceBinary=%12%\UMDF\AirDeskIddDriver.dll
+UmdfExtensions=IddCx0104
+
+[DestinationDirs]
+UMDriverCopy=12,UMDF ; \Windows\System32\drivers\UMDF
+
+[UMDriverCopy]
+AirDeskIddDriver.dll
+
+[SourceDisksNames]
+1=%DiskName%,,,""
+
+[SourceDisksFiles]
+AirDeskIddDriver.dll=1
+
+[Strings]
+AirDeskCorp="AirDesk Technologies"
+AirDeskDevice.DeviceDesc="AirDesk Virtual Extended Display Adapter (IddCx)"
+WudfRdDisplayName="Windows Driver Foundation - User-mode Driver Framework Reflector"
+DiskName="AirDesk Virtual Display Installation Disk"

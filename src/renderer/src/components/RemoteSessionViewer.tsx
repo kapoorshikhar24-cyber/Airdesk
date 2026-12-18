@@ -54,61 +54,83 @@ export const RemoteSessionViewer: React.FC<RemoteSessionViewerProps> = ({
     }, 3000);
   };
 
-  // Mouse Input capture with coordinate normalization
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!videoRef.current) return;
-    const rect = videoRef.current.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+  // Clean up toolbar timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (toolbarTimeoutRef.current) clearTimeout(toolbarTimeoutRef.current);
+    };
+  }, []);
 
-    const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+  // Mouse Input capture with coordinate normalization (accounting for object-fit: contain)
+  const getNormalizedCoords = (clientX: number, clientY: number) => {
+    const video = videoRef.current;
+    if (!video) return null;
+    const rect = video.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+
+    let renderLeft = rect.left;
+    let renderTop = rect.top;
+    let renderWidth = rect.width;
+    let renderHeight = rect.height;
+
+    if (video.videoWidth > 0 && video.videoHeight > 0) {
+      const videoAspect = video.videoWidth / video.videoHeight;
+      const containerAspect = rect.width / rect.height;
+      if (videoAspect > containerAspect) {
+        renderHeight = rect.width / videoAspect;
+        renderTop = rect.top + (rect.height - renderHeight) / 2;
+      } else {
+        renderWidth = rect.height * videoAspect;
+        renderLeft = rect.left + (rect.width - renderWidth) / 2;
+      }
+    }
+
+    return {
+      x: Math.max(0, Math.min(1, (clientX - renderLeft) / renderWidth)),
+      y: Math.max(0, Math.min(1, (clientY - renderTop) / renderHeight)),
+    };
+  };
+
+  const buttonMap: Record<number, 'left' | 'right' | 'middle'> = {
+    0: 'left',
+    1: 'middle',
+    2: 'right',
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const coords = getNormalizedCoords(e.clientX, e.clientY);
+    if (!coords) return;
 
     onSendInput({
       type: 'mouse_move',
-      x: normX,
-      y: normY,
+      x: coords.x,
+      y: coords.y,
       normalized: true,
     });
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!videoRef.current) return;
-    const rect = videoRef.current.getBoundingClientRect();
-    const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-
-    const buttonMap: Record<number, 'left' | 'right' | 'middle'> = {
-      0: 'left',
-      1: 'middle',
-      2: 'right',
-    };
+    const coords = getNormalizedCoords(e.clientX, e.clientY);
+    if (!coords) return;
 
     onSendInput({
       type: 'mouse_down',
       button: buttonMap[e.button] || 'left',
-      x: normX,
-      y: normY,
+      x: coords.x,
+      y: coords.y,
       normalized: true,
     });
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!videoRef.current) return;
-    const rect = videoRef.current.getBoundingClientRect();
-    const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-
-    const buttonMap: Record<number, 'left' | 'right' | 'middle'> = {
-      0: 'left',
-      1: 'middle',
-      2: 'right',
-    };
+    const coords = getNormalizedCoords(e.clientX, e.clientY);
+    if (!coords) return;
 
     onSendInput({
       type: 'mouse_up',
       button: buttonMap[e.button] || 'left',
-      x: normX,
-      y: normY,
+      x: coords.x,
+      y: coords.y,
       normalized: true,
     });
   };

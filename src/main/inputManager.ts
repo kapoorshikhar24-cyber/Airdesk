@@ -7,13 +7,20 @@ export class InputManager {
   private helperProcess: ChildProcessWithoutNullStreams | null = null;
   private isReady: boolean = false;
   private helperPath: string;
+  private activeBounds: { x: number; y: number; width: number; height: number } | null = null;
+  private stdoutBuffer: string = '';
 
   constructor() {
-    // Path to compiled .NET 10 InputHelper
-    this.helperPath = path.join(
+    // Prefer Release build if available, otherwise Debug build of .NET 10 InputHelper
+    const releasePath = path.join(
+      __dirname,
+      '../../helper/AirDesk.InputHelper/bin/Release/net10.0/AirDesk.InputHelper.exe'
+    );
+    const debugPath = path.join(
       __dirname,
       '../../helper/AirDesk.InputHelper/bin/Debug/net10.0/AirDesk.InputHelper.exe'
     );
+    this.helperPath = fs.existsSync(releasePath) ? releasePath : debugPath;
   }
 
   public start(): void {
@@ -31,15 +38,22 @@ export class InputManager {
       });
 
       this.helperProcess.stdout.on('data', (data) => {
-        const text = data.toString().trim();
-        try {
-          const parsed = JSON.parse(text);
-          if (parsed.status === 'ready') {
-            this.isReady = true;
-            console.log(`[AirDesk InputManager] Native helper ready (PID: ${parsed.pid})`);
+        this.stdoutBuffer += data.toString('utf8');
+        const lines = this.stdoutBuffer.split(/\r?\n/);
+        this.stdoutBuffer = lines.pop() ?? '';
+
+        for (const rawLine of lines) {
+          const text = rawLine.trim();
+          if (!text) continue;
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.status === 'ready') {
+              this.isReady = true;
+              console.log(`[AirDesk InputManager] Native helper ready (PID: ${parsed.pid})`);
+            }
+          } catch {
+            // ignore non-json
           }
-        } catch {
-          // ignore non-json
         }
       });
 
@@ -57,7 +71,7 @@ export class InputManager {
     }
   }
 
-  public handleInputEvent(event: AirDeskInputEvent): void {
+  public handleInputEvent(event: AirDeskInputEvent | Record<string, any>): void {
     if (!this.helperProcess || !this.isReady) {
       // Fallback or attempt restart
       if (!this.helperProcess) this.start();
@@ -65,11 +79,32 @@ export class InputManager {
     }
 
     try {
-      const line = JSON.stringify(event) + '\n';
-      this.helperProcess.stdin.write(line);
+      const payload: Record<string, any> = { ...event };
+      if (
+        this.activeBounds &&
+        !payload.displayWidth &&
+        (payload.type === 'mouse_move' || payload.type === 'mouse_down' || payload.type === 'mouse_up')
+      ) {
+        payload.originX = this.activeBounds.x;
+        payload.originY = this.activeBounds.y;
+        payload.displayWidth = this.activeBounds.width;
+        payload.displayHeight = this.activeBounds.height;
+      }
+      const line = JSON.stringify(payload) + '\n';
+      if (this.helperProcess.stdin.writable) {
+        this.helperProcess.stdin.write(line);
+      }
     } catch (err) {
       console.error('[AirDesk InputManager] Error writing to helper stdin:', err);
     }
+  }
+
+  public setDisplayBounds(bounds: { x: number; y: number; width: number; height: number }): void {
+    this.activeBounds = bounds;
+  }
+
+  public isHelperReady(): boolean {
+    return this.isReady;
   }
 
   public stop(): void {

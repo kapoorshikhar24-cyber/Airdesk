@@ -1,0 +1,69 @@
+{
+  "comment": "AirDesk Virtual Display Configuration & Timing Presets for Windows IddCx Driver",
+  "version": "1.0.0",
+  "virtualMonitors": [
+    {
+      "id": 1,
+      "name": "AirDesk Display 2",
+      "preferredResolution": {
+        "width": 1920,
+        "height": 1080,
+        "refreshRate": 60
+      },
+      "supportedModes": [
+        {
+          "name": "Smartphone Portrait (FHD)",
+          "width": 1080,
+          "height": 1920,
+          "refreshRate": 60,
+          "aspectRatio": "9:16",
+          "orientation": "portrait"
+        },
+        {
+          "name": "Smartphone Landscape / Tablet (FHD)",
+          "width": 1920,
+          "height": 1080,
+          "refreshRate": 60,
+          "aspectRatio": "16:9",
+          "orientation": "landscape"
+        },
+        {
+          "name": "Tablet Portrait (WXGA)",
+          "width": 800,
+          "height": 1280,
+          "refreshRate": 60,
+          "aspectRatio": "10:16",
+          "orientation": "portrait"
+        },
+        {
+          "name": "Tablet Landscape (WXGA)",
+          "width": 1280,
+          "height": 800,
+          "refreshRate": 60,
+          "aspectRatio": "16:10",
+          "orientation": "landscape"
+        },
+        {
+          "name": "Standard HD",
+          "width": 1280,
+          "height": 720,
+          "refreshRate": 60,
+          "aspectRatio": "16:9",
+          "orientation": "landscape"
+        },
+        {
+          "name": "High Definition 2K QHD",
+          "width": 2560,
+          "height": 1440,
+          "refreshRate": 60,
+          "aspectRatio": "16:9",
+          "orientation": "landscape"
+        }
+      ],
+      "hotplug": {
+        "autoPlugOnClientConnect": true,
+        "autoUnplugOnDisconnect": true
+      }
+    }
+  ]
+}

@@ -58,6 +58,11 @@ public class Program
         public int keyCode { get; set; }
         public string? key { get; set; }
         public string? code { get; set; }
+        public int originX { get; set; }
+        public int originY { get; set; }
+        public int displayWidth { get; set; }
+        public int displayHeight { get; set; }
+        public string? direction { get; set; }
     }
 
     public static async Task Main(string[] args)
@@ -87,11 +92,25 @@ public class Program
 
     static void ProcessCommand(InputCommand cmd)
     {
-        int screenW = GetSystemMetrics(SM_CXSCREEN);
-        int screenH = GetSystemMetrics(SM_CYSCREEN);
+        int targetX;
+        int targetY;
 
-        int targetX = cmd.normalized ? (int)(cmd.x * screenW) : (int)cmd.x;
-        int targetY = cmd.normalized ? (int)(cmd.y * screenH) : (int)cmd.y;
+        if (cmd.displayWidth > 0 && cmd.displayHeight > 0)
+        {
+            targetX = cmd.normalized
+                ? cmd.originX + (int)(cmd.x * cmd.displayWidth)
+                : cmd.originX + (int)cmd.x;
+            targetY = cmd.normalized
+                ? cmd.originY + (int)(cmd.y * cmd.displayHeight)
+                : cmd.originY + (int)cmd.y;
+        }
+        else
+        {
+            int screenW = GetSystemMetrics(SM_CXSCREEN);
+            int screenH = GetSystemMetrics(SM_CYSCREEN);
+            targetX = cmd.normalized ? (int)(cmd.x * screenW) : (int)cmd.x;
+            targetY = cmd.normalized ? (int)(cmd.y * screenH) : (int)cmd.y;
+        }
 
         switch (cmd.type)
         {
@@ -120,23 +139,59 @@ public class Program
                 break;
 
             case "mouse_wheel":
-                int wheelDelta = (int)(-cmd.deltaY * 1.5);
-                mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)wheelDelta, UIntPtr.Zero);
+                int wheelDelta = (int)(-cmd.deltaY * 1.2);
+                if (wheelDelta != 0)
+                {
+                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)wheelDelta, UIntPtr.Zero);
+                }
                 break;
 
             case "key_down":
-                if (cmd.keyCode > 0)
+                if (cmd.keyCode is > 0 and <= 255)
                 {
-                    keybd_event((byte)cmd.keyCode, 0, 0, UIntPtr.Zero);
+                    byte vk = (byte)cmd.keyCode;
+                    uint flags = IsExtendedKey(vk) ? KEYEVENTF_EXTENDEDKEY : 0;
+                    keybd_event(vk, 0, flags, UIntPtr.Zero);
                 }
                 break;
 
             case "key_up":
-                if (cmd.keyCode > 0)
+                if (cmd.keyCode is > 0 and <= 255)
                 {
-                    keybd_event((byte)cmd.keyCode, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                    byte vk = (byte)cmd.keyCode;
+                    uint flags = KEYEVENTF_KEYUP | (IsExtendedKey(vk) ? KEYEVENTF_EXTENDEDKEY : 0);
+                    keybd_event(vk, 0, flags, UIntPtr.Zero);
                 }
                 break;
+
+            case "teleport_window":
+            case "teleport_window_right":
+                // Native Windows shortcut: Win + Shift + Right Arrow
+                SendWinShiftArrow(0x27);
+                break;
+
+            case "teleport_window_left":
+                // Native Windows shortcut: Win + Shift + Left Arrow
+                SendWinShiftArrow(0x25);
+                break;
         }
+    }
+
+    static bool IsExtendedKey(byte vk) => vk is
+        >= 0x21 and <= 0x2E or // PageUp, PageDown, End, Home, Arrows, Insert, Delete
+        >= 0x5B and <= 0x5D or // LWin, RWin, Apps
+        0x6F or                // Numpad Divide
+        0x90 or                // NumLock
+        0xA3 or                // RCtrl
+        0xA5;                  // RAlt
+
+    static void SendWinShiftArrow(byte arrowVk)
+    {
+        keybd_event(0x5B, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero); // LWin down
+        keybd_event(0x10, 0, 0, UIntPtr.Zero);                     // Shift down
+        keybd_event(arrowVk, 0, KEYEVENTF_EXTENDEDKEY, UIntPtr.Zero);
+        keybd_event(arrowVk, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero);
+        keybd_event(0x10, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);       // Shift up
+        keybd_event(0x5B, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, UIntPtr.Zero); // LWin up
     }
 }

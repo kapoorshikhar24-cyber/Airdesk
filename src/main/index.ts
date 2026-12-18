@@ -20,12 +20,22 @@ const securityManager = new SecurityManager();
 
 async function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1100,
-    height: 700,
-    minWidth: 800,
-    minHeight: 550,
-    backgroundColor: '#080c14',
+    width: 1180,
+    height: 760,
+    minWidth: 900,
+    minHeight: 620,
+    backgroundColor: '#090d16',
     title: 'AirDesk - Wireless External Desktop',
+    ...(process.platform === 'win32'
+      ? {
+          titleBarStyle: 'hidden',
+          titleBarOverlay: {
+            color: '#0b101b',
+            symbolColor: '#94a3b8',
+            height: 40,
+          },
+        }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.cjs'),
       nodeIntegration: false,
@@ -54,18 +64,39 @@ function registerIpcHandlers() {
   // Discovery & Device info
   ipcMain.handle('get-local-device', () => discoveryService.getLocalDevice());
   ipcMain.handle('get-discovered-peers', () => discoveryService.getDiscoveredPeers());
+  ipcMain.handle('get-network-interfaces', () => discoveryService.getNetworkInterfaces());
+  ipcMain.handle('get-system-status', async () => {
+    const displays = await displayManager.getAvailableDisplays();
+    return {
+      inputHelperReady: inputManager.isHelperReady(),
+      displayCount: displays.length,
+      virtualDisplayActive: displayManager.isVirtualActive(),
+    };
+  });
   ipcMain.handle('get-current-pin', () => signalingService.getCurrentPin());
   ipcMain.handle('refresh-pin', () => signalingService.generateNewPin());
 
-  // Displays
+  // Displays & Virtual Monitors
   ipcMain.handle('get-displays', async () => await displayManager.getAvailableDisplays());
+  ipcMain.handle('get-virtual-display-config', () => displayManager.getVirtualDisplayConfig());
+  ipcMain.handle('plug-virtual-display', async (_event, width?: number, height?: number, fps?: number) => {
+    return await displayManager.plugVirtualDisplay(width, height, fps);
+  });
+  ipcMain.handle('unplug-virtual-display', async () => {
+    return await displayManager.unplugVirtualDisplay();
+  });
   ipcMain.handle('get-screen-sources', async () => {
     const sources = await displayManager.getScreenCaptureSources();
     return sources.map((s) => ({
       id: s.id,
       name: s.name,
+      displayId: s.displayId,
+      isPrimary: s.isPrimary,
       thumbnail: s.thumbnail.toDataURL(),
     }));
+  });
+  ipcMain.handle('set-windows-display-mode', async (_event, mode: 'extend' | 'clone') => {
+    return await displayManager.setWindowsDisplayMode(mode);
   });
 
   // Pairing & Sessions
@@ -75,6 +106,16 @@ function registerIpcHandlers() {
 
   ipcMain.handle('reject-session', (_event, sessionId: string, reason?: string) => {
     return signalingService.rejectPairing(sessionId, reason);
+  });
+
+  ipcMain.handle('stop-session', (_event, sessionId: string) => {
+    return signalingService.stopSession(sessionId);
+  });
+
+  ipcMain.handle('set-active-display-source', async (_event, sourceIndex: number) => {
+    const bounds = await displayManager.getDisplayBoundsBySourceIndex(sourceIndex);
+    inputManager.setDisplayBounds(bounds);
+    return bounds;
   });
 
   // Inputs
@@ -110,11 +151,13 @@ function setupServiceEventRelays() {
   });
 
   signalingService.on('session-started', (session) => {
-    mainWindow?.webContents.send('session-started', session);
+    const { clientWs: _ws, ...safeSession } = session;
+    mainWindow?.webContents.send('session-started', safeSession);
   });
 
   signalingService.on('session-ended', (session) => {
-    mainWindow?.webContents.send('session-ended', session);
+    const { clientWs: _ws, ...safeSession } = session;
+    mainWindow?.webContents.send('session-ended', safeSession);
   });
 
   signalingService.on('signaling-message', (msg) => {
@@ -122,21 +165,39 @@ function setupServiceEventRelays() {
   });
 }
 
-app.whenReady().then(async () => {
-  registerIpcHandlers();
-  setupServiceEventRelays();
+const gotTheLock = app.requestSingleInstanceLock();
 
-  // Start background services
-  discoveryService.start();
-  await signalingService.start();
-  inputManager.start();
-
-  await createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+if (!gotTheLock) {
+  console.log('[AirDesk Main] Another instance of AirDesk is already running. Focusing primary instance.');
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
+
+  app.whenReady().then(async () => {
+    registerIpcHandlers();
+    setupServiceEventRelays();
+
+    // Start background services with safe error boundary
+    try {
+      discoveryService.start();
+      await signalingService.start();
+      inputManager.start();
+    } catch (err) {
+      console.error('[AirDesk Main] Error initializing services:', err);
+    }
+
+    await createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+}
 
 app.on('window-all-closed', () => {
   discoveryService.stop();

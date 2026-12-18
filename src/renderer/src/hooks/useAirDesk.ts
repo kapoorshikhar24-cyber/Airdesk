@@ -1,11 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
-import { DeviceInfo, MonitorDisplay, SessionMode, AirDeskInputEvent, SignalingMessage } from '@shared/protocol';
+import { DeviceInfo, MonitorDisplay, SessionMode, AirDeskInputEvent } from '@shared/protocol';
+import { NetworkInterfaceOption, SystemStatusInfo } from '@shared/airdesk-api';
 
 export function useAirDesk() {
   const [localDevice, setLocalDevice] = useState<DeviceInfo | null>(null);
   const [discoveredPeers, setDiscoveredPeers] = useState<DeviceInfo[]>([]);
   const [currentPin, setCurrentPin] = useState<string>('------');
   const [displays, setDisplays] = useState<MonitorDisplay[]>([]);
+  const [networkInterfaces, setNetworkInterfaces] = useState<NetworkInterfaceOption[]>([]);
+  const [selectedIp, setSelectedIp] = useState<string>('');
+  const [systemStatus, setSystemStatus] = useState<SystemStatusInfo>({
+    inputHelperReady: false,
+    displayCount: 1,
+    virtualDisplayActive: false,
+  });
   const [incomingRequest, setIncomingRequest] = useState<{
     sessionId: string;
     senderDevice: DeviceInfo;
@@ -24,10 +32,15 @@ export function useAirDesk() {
       const api = (window as any).airdeskApi;
 
       // Load initial state
-      api.getLocalDevice().then((dev: DeviceInfo) => setLocalDevice(dev));
+      api.getLocalDevice().then((dev: DeviceInfo) => {
+        setLocalDevice(dev);
+        setSelectedIp((prev) => prev || dev.ip);
+      });
       api.getDiscoveredPeers().then((peers: DeviceInfo[]) => setDiscoveredPeers(peers));
       api.getCurrentPin().then((pin: string) => setCurrentPin(pin));
       api.getDisplays().then((d: MonitorDisplay[]) => setDisplays(d));
+      api.getNetworkInterfaces?.().then((ifaces: NetworkInterfaceOption[]) => setNetworkInterfaces(ifaces));
+      api.getSystemStatus?.().then((status: SystemStatusInfo) => setSystemStatus(status));
 
       // Event listeners
       const unsubPeerFound = api.onPeerDiscovered((peer: DeviceInfo) => {
@@ -65,6 +78,7 @@ export function useAirDesk() {
       });
 
       const unsubSessionStart = api.onSessionStarted((session: any) => {
+        setIncomingRequest(null);
         setActiveSession({
           sessionId: session.sessionId,
           targetDevice: session.peerDevice,
@@ -121,6 +135,10 @@ export function useAirDesk() {
     discoveredPeers,
     currentPin,
     displays,
+    networkInterfaces,
+    selectedIp,
+    setSelectedIp,
+    systemStatus,
     incomingRequest,
     activeSession,
     setActiveSession,

@@ -10,7 +10,8 @@
     "build:renderer": "vite build",
     "build:helper": "dotnet build helper/AirDesk.InputHelper/AirDesk.InputHelper.csproj",
     "build": "node scripts/build.js && vite build",
-    "start": "node scripts/start.js",
+    "start": "npm run build && node scripts/start.js",
+    "ui:win": "python windows-ui/server.py",
     "test:display": "powershell -ExecutionPolicy Bypass -File drivers/virtual-display-setup.ps1 Status"
   },
   "keywords": [
