@@ -1,6 +1,6 @@
 # AirDesk
 
-**Wireless External Desktop & Multi-Monitor Platform**
+*Wireless External Desktop & Multi-Monitor Platform*
 
 AirDesk turns your phone, tablet, or secondary computer into a low-latency wireless extended display or remote desktop over local Wi-Fi—with zero cloud dependencies and a zero-install mobile web receiver.
 
@@ -194,5 +194,6 @@ If your mobile device cannot reach `http://<Host-PC-IP>:42889`, click **Allow Po
 ## License
 
 MIT
-#   A i r l i n k h u b  
+#   A i r l i n k h u b 
+ 
  
